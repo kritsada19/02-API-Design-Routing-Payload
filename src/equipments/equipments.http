@@ -1,0 +1,55 @@
+@baseUrl = http://localhost:3000/v1/equipments
+
+### 1. GET รายการทั้งหมด (ค่าเริ่มต้น page=1, limit=10)
+GET {{baseUrl}}
+
+### 2. GET รายการทั้งหมด + Pagination และกรอง type + status พร้อมกัน
+GET {{baseUrl}}?type=camera&status=available&page=1&limit=5
+
+### 3. GET ค้นหาตามชื่อ (ไม่แยกตัวพิมพ์ใหญ่เล็ก)
+GET {{baseUrl}}/search?q=canon
+
+### 4. GET รายตัว (สำเร็จ 200)
+GET {{baseUrl}}/1
+
+### 5. GET รายตัว (ไม่พบข้อมูล 404)
+GET {{baseUrl}}/999
+
+### 6. POST สร้างรายการใหม่ (สำเร็จ 201)
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "กล้องวิดีโอ Sony FX3 สำหรับงานถ่ายทำแล็บ",
+  "type": "camera",
+  "status": "available",
+  "pricePerDay": 950,
+  "year": 2568
+}
+
+### 7. PATCH แก้ไขข้อมูลบางส่วน (สำเร็จ 200)
+PATCH {{baseUrl}}/1
+Content-Type: application/json
+
+{
+  "status": "borrowed",
+  "pricePerDay": 480
+}
+
+### 8. DELETE ลบรายการ (สำเร็จ 204)
+DELETE {{baseUrl}}/10
+
+### 9. [ข้อมูลผิด #1] ส่ง type ไม่อยู่ในรายการที่กำหนด (คาดหวัง 400)
+GET {{baseUrl}}?type=drone
+
+### 10. [ข้อมูลผิด #2] POST ส่ง pricePerDay เกินเพดานและ year ต่ำกว่า 2550 (คาดหวัง 400)
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "อุปกรณ์ทดสอบผิดเงื่อนไข",
+  "type": "laptop",
+  "status": "available",
+  "pricePerDay": 9999,
+  "year": 2540
+}

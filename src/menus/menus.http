@@ -1,0 +1,57 @@
+@baseUrl = http://localhost:3000/v1/menus
+
+### 1. GET รายการทั้งหมด (ค่าเริ่มต้น page=1, limit=10)
+GET {{baseUrl}}
+
+### 2. GET กรองด้วย shop และ maxPrice พร้อมกัน
+GET {{baseUrl}}?shop=ครัวป้าผาตามสั่ง&maxPrice=65&page=1&limit=10
+
+### 3. GET ค้นหาตามชื่ออาหารและชื่อร้าน (ไม่แยกตัวพิมพ์ใหญ่เล็ก)
+GET {{baseUrl}}/search?q=coffee
+
+### 4. GET รายตัว (สำเร็จ 200)
+GET {{baseUrl}}/1
+
+### 5. GET รายตัว (ไม่พบข้อมูล 404)
+GET {{baseUrl}}/999
+
+### 6. POST สร้างรายการใหม่ (สำเร็จ 201)
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "ข้าวคลุกกะปิเครื่องแน่น",
+  "shop": "ครัวป้าผาตามสั่ง",
+  "category": "rice",
+  "price": 65,
+  "spicyLevel": 2
+}
+
+### 7. PATCH แก้ไขข้อมูลบางส่วน (สำเร็จ 200)
+PATCH {{baseUrl}}/2
+Content-Type: application/json
+
+{
+  "price": 70,
+  "spicyLevel": 3
+}
+
+### 8. DELETE ลบรายการ (สำเร็จ 204)
+DELETE {{baseUrl}}/10
+
+### 9. [ข้อมูลผิด #1] ส่ง maxPrice ติดลบ (คาดหวัง 400)
+GET {{baseUrl}}?maxPrice=-10
+
+### 10. [ข้อมูลผิด #2] ส่ง maxPrice ที่ไม่ใช่จำนวนเต็มและ POST price เกินเพดาน (คาดหวัง 400)
+GET {{baseUrl}}?maxPrice=abc
+###
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "สเต็กเนื้อวากิว",
+  "shop": "ร้านอาหารโรงอาหาร",
+  "category": "rice",
+  "price": 800,
+  "spicyLevel": 1
+}
