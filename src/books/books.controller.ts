@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -13,47 +12,32 @@ import {
 } from '@nestjs/common';
 import { BooksService } from './books.service.js';
 import type { Book } from './books.data.js';
-import { CreateBookDto } from './dto/create-book.dto.js';
-import { UpdateBookDto } from './dto/update-book.dto.js';
-
-const MAX_LIMIT = 50;
+import type {
+  CreateBookDto,
+  QueryBooksDto,
+  SearchBooksDto,
+  UpdateBookDto,
+} from './schemas/book.schema.js';
+import {
+  CreateBookSchema,
+  QueryBooksSchema,
+  SearchBooksSchema,
+  UpdateBookSchema,
+} from './schemas/book.schema.js';
 
 @Controller({ path: 'books', version: '1' })
 export class BooksController {
   constructor(private readonly booksService: BooksService) {}
 
   @Get()
-  findAll(
-    @Query('category') category?: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '10',
-  ) {
-    const pageNumber = Number(page);
-    const limitNumber = Number(limit);
-
-    if (!Number.isInteger(pageNumber) || pageNumber < 1) {
-      throw new BadRequestException('page ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
-    }
-
-    if (
-      !Number.isInteger(limitNumber) ||
-      limitNumber < 1 ||
-      limitNumber > MAX_LIMIT
-    ) {
-      throw new BadRequestException(
-        `limit ต้องเป็นจำนวนเต็มระหว่าง 1 ถึง ${MAX_LIMIT}`,
-      );
-    }
-
-    return this.booksService.findAll(category, pageNumber, limitNumber);
+  findAll(@Query({ schema: QueryBooksSchema }) query: QueryBooksDto) {
+    return this.booksService.findAll(query.category, query.page, query.limit);
   }
 
   @Get('search')
-  search(@Query('q') q?: string) {
-    if (!q || q.trim() === '') {
-      throw new BadRequestException('ต้องระบุคำค้น q ใน Query String');
-    }
-    return { data: this.booksService.search(q) };
+  search(@Query({ schema: SearchBooksSchema }) query: SearchBooksDto) {
+    // Zod จะตรวจสอบว่ามี q และไม่เป็นค่าว่างก่อนถึง handler
+    return { data: this.booksService.search(query.q) };
   }
 
   @Get(':id')
@@ -62,20 +46,22 @@ export class BooksController {
   }
 
   @Post()
-  create(@Body() dto: CreateBookDto) {
+  create(@Body({ schema: CreateBookSchema }) dto: CreateBookDto) {
+    // Zod จัดการ trim และตรวจสอบชนิดข้อมูลทุก field แล้ว
     return this.booksService.create(dto);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateBookDto) {
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body({ schema: UpdateBookSchema }) dto: UpdateBookDto,
+  ) {
+    // Partial Schema อนุญาตให้ส่งเฉพาะ field ที่ต้องการแก้ไข
     return this.booksService.update(id, dto);
   }
 
   @Delete(':id')
-  // เมื่อทำงานสำเร็จโดยไม่เกิด error ให้ส่ง HTTP status
   @HttpCode(204)
-  // @Param ดึงค่า :id จาก URL
-  // ParseIntPipe แปลงค่า :id เป็น number และตรวจสอบว่าค่าเป็น number หรือไม่
   remove(@Param('id', ParseIntPipe) id: number): void {
     this.booksService.remove(id);
   }

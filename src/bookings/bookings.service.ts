@@ -9,8 +9,10 @@ import {
   type Booking,
   type BookingRoom,
 } from './bookings.data.js';
-import type { CreateBookingDto } from './dto/create-booking.dto.js';
-import type { UpdateBookingDto } from './dto/update-booking.dto.js';
+import type {
+  CreateBookingDto,
+  UpdateBookingDto,
+} from './schemas/booking.schema.js';
 
 @Injectable()
 export class BookingsService {
@@ -18,7 +20,7 @@ export class BookingsService {
   private nextId =
     this.items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
 
-  // เช็คความถูกต้องของ room ต้องอยู่ใน BOOKING_ROOMS
+  // เช็คความถูกต้องเลขห้องต้องอยู่ใน BOOKING_ROOMS
   private validateRoom(room?: string): BookingRoom | undefined {
     if (room === undefined) return undefined;
     if (!BOOKING_ROOMS.includes(room as BookingRoom)) {
@@ -109,6 +111,7 @@ export class BookingsService {
     }
   }
 
+  // ดึงรายการจองทั้งหมด โดยสามารถกรองด้วย room และ date ได้ และรองรับการแบ่งหน้า (pagination)
   findAll(
     roomParam: string | undefined,
     dateParam: string | undefined,
@@ -139,6 +142,7 @@ export class BookingsService {
     };
   }
 
+  // ค้นหาการจองโดยใช้คำค้นหา (keyword) ในชื่อผู้จอง (bookedBy)
   search(q: string | undefined) {
     const keyword = (q ?? '').trim().toLowerCase();
     if (!keyword) {
@@ -149,6 +153,7 @@ export class BookingsService {
     );
   }
 
+  // ดึงข้อมูลการจองตามรหัส (id) ของการจอง
   findOne(id: number): Booking {
     const item = this.items.find((entry) => entry.id === id);
     if (!item) {
@@ -157,6 +162,7 @@ export class BookingsService {
     return item;
   }
 
+  // สร้างการจองใหม่ โดยตรวจสอบความถูกต้องของข้อมูลก่อนบันทึก
   create(dto: CreateBookingDto): Booking {
     this.validatePayload(dto, true);
     const created: Booking = {
@@ -171,6 +177,7 @@ export class BookingsService {
     return created;
   }
 
+  // แก้ไขข้อมูลการจองตามรหัส (id) ของการจอง โดยตรวจสอบความถูกต้องของข้อมูลก่อนบันทึก
   update(id: number, dto: UpdateBookingDto): Booking {
     this.validatePayload(dto, false);
     const item = this.findOne(id);
@@ -184,6 +191,7 @@ export class BookingsService {
     return item;
   }
 
+  // ลบการจองตามรหัส (id) ของการจอง
   remove(id: number): void {
     const index = this.items.findIndex((entry) => entry.id === id);
     if (index === -1) {

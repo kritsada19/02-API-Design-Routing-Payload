@@ -1,5 +1,4 @@
-import {
-  BadRequestException,
+﻿import {
   Body,
   Controller,
   Delete,
@@ -11,11 +10,20 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import type { CreateEquipmentDto } from './dto/create-equipment.dto.js';
-import type { UpdateEquipmentDto } from './dto/update-equipment.dto.js';
 import { EquipmentsService } from './equipments.service.js';
-
-const MAX_LIMIT = 50;
+import type { Equipment } from './equipments.data.js';
+import type {
+  CreateEquipmentDto,
+  ListEquipmentsQuery,
+  SearchEquipmentsQuery,
+  UpdateEquipmentDto,
+} from './schemas/equipment.schema.js';
+import {
+  createEquipmentSchema,
+  listEquipmentsQuerySchema,
+  searchEquipmentsSchema,
+  updateEquipmentSchema,
+} from './schemas/equipment.schema.js';
 
 @Controller({ path: 'equipments', version: '1' })
 export class EquipmentsController {
@@ -23,55 +31,42 @@ export class EquipmentsController {
 
   @Get()
   findAll(
-    @Query('type') type?: string,
-    @Query('status') status?: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '10',
+    @Query({ schema: listEquipmentsQuerySchema })
+    query: ListEquipmentsQuery,
   ) {
-    const pageNumber = Number(page);
-    const limitNumber = Number(limit);
-
-    if (!Number.isInteger(pageNumber) || pageNumber < 1) {
-      throw new BadRequestException('page ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
-    }
-
-    if (
-      !Number.isInteger(limitNumber) ||
-      limitNumber < 1 ||
-      limitNumber > MAX_LIMIT
-    ) {
-      throw new BadRequestException(
-        `limit ต้องเป็นจำนวนเต็มระหว่าง 1 ถึง ${MAX_LIMIT}`,
-      );
-    }
-
     return this.equipmentsService.findAll(
-      type,
-      status,
-      pageNumber,
-      limitNumber,
+      query.category,
+      query.page,
+      query.limit,
     );
   }
 
   @Get('search')
-  search(@Query('q') q?: string) {
-    return this.equipmentsService.search(q);
+  search(
+    @Query({ schema: searchEquipmentsSchema })
+    query: SearchEquipmentsQuery,
+  ) {
+    return { data: this.equipmentsService.search(query.q) };
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
+  findOne(@Param('id', ParseIntPipe) id: number): Equipment {
     return this.equipmentsService.findOne(id);
   }
 
   @Post()
-  create(@Body() dto: CreateEquipmentDto) {
+  create(
+    @Body({ schema: createEquipmentSchema })
+    dto: CreateEquipmentDto,
+  ) {
     return this.equipmentsService.create(dto);
   }
 
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateEquipmentDto,
+    @Body({ schema: updateEquipmentSchema })
+    dto: UpdateEquipmentDto,
   ) {
     return this.equipmentsService.update(id, dto);
   }

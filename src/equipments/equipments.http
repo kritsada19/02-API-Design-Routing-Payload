@@ -1,33 +1,33 @@
-@baseUrl = http://localhost:3000/v1/equipments
+﻿@baseUrl = http://localhost:3000/v1/equipments
 
-### 1. GET รายการทั้งหมด (ค่าเริ่มต้น page=1, limit=10)
+### List all (default pagination)
 GET {{baseUrl}}
 
-### 2. GET รายการทั้งหมด + Pagination และกรอง type + status พร้อมกัน
-GET {{baseUrl}}?type=camera&status=available&page=1&limit=5
+### List filtered by category and paginated
+GET {{baseUrl}}?category=camera&page=1&limit=5
 
-### 3. GET ค้นหาตามชื่อ (ไม่แยกตัวพิมพ์ใหญ่เล็ก)
+### Search
 GET {{baseUrl}}/search?q=canon
 
-### 4. GET รายตัว (สำเร็จ 200)
+### Get by id
 GET {{baseUrl}}/1
 
-### 5. GET รายตัว (ไม่พบข้อมูล 404)
+### Get missing id (404)
 GET {{baseUrl}}/999
 
-### 6. POST สร้างรายการใหม่ (สำเร็จ 201)
+### Create valid equipment
 POST {{baseUrl}}
 Content-Type: application/json
 
 {
-  "name": "กล้องวิดีโอ Sony FX3 สำหรับงานถ่ายทำแล็บ",
+  "name": "Sony FX3 camera",
   "type": "camera",
   "status": "available",
   "pricePerDay": 950,
   "year": 2568
 }
 
-### 7. PATCH แก้ไขข้อมูลบางส่วน (สำเร็จ 200)
+### Patch valid equipment
 PATCH {{baseUrl}}/1
 Content-Type: application/json
 
@@ -36,20 +36,93 @@ Content-Type: application/json
   "pricePerDay": 480
 }
 
-### 8. DELETE ลบรายการ (สำเร็จ 204)
+### Delete equipment
 DELETE {{baseUrl}}/10
 
-### 9. [ข้อมูลผิด #1] ส่ง type ไม่อยู่ในรายการที่กำหนด (คาดหวัง 400)
-GET {{baseUrl}}?type=drone
+### Invalid 1: unsupported category
+GET {{baseUrl}}?category=drone
 
-### 10. [ข้อมูลผิด #2] POST ส่ง pricePerDay เกินเพดานและ year ต่ำกว่า 2550 (คาดหวัง 400)
+### Invalid 2: page below minimum
+GET {{baseUrl}}?page=0
+
+### Invalid 3: limit above maximum
+GET {{baseUrl}}?limit=51
+
+### Invalid 4: empty name
 POST {{baseUrl}}
 Content-Type: application/json
 
 {
-  "name": "อุปกรณ์ทดสอบผิดเงื่อนไข",
-  "type": "laptop",
+  "name": "   ",
+  "type": "camera",
   "status": "available",
-  "pricePerDay": 9999,
-  "year": 2540
+  "pricePerDay": 10,
+  "year": 2568
 }
+
+### Invalid 5: unknown status
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Test equipment",
+  "type": "camera",
+  "status": "lost",
+  "pricePerDay": 10,
+  "year": 2568
+}
+
+### Invalid 6: price above maximum
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Test equipment",
+  "type": "camera",
+  "status": "available",
+  "pricePerDay": 5001,
+  "year": 2568
+}
+
+### Invalid 7: year below minimum
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Test equipment",
+  "type": "camera",
+  "status": "available",
+  "pricePerDay": 10,
+  "year": 2549
+}
+
+### Invalid 8: repair equipment has a rental price
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Test equipment",
+  "type": "camera",
+  "status": "repair",
+  "pricePerDay": 10,
+  "year": 2568
+}
+
+### Invalid 9: body attempts mass assignment of id
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "id": 999,
+  "name": "Test equipment",
+  "type": "camera",
+  "status": "available",
+  "pricePerDay": 10,
+  "year": 2568
+}
+
+### Invalid 10: empty PATCH body
+PATCH {{baseUrl}}/1
+Content-Type: application/json
+
+{}
