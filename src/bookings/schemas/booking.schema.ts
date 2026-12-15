@@ -1,9 +1,5 @@
 import { z } from 'zod';
 
-<<<<<<< HEAD
-=======
-// กำหนดค่าห้องประชุมที่สามารถจองได้
->>>>>>> ea2583c32632727c56cbe29e7656ee416b85c7e1
 export const BookingRoomSchema = z.enum(['R301', 'R302', 'R401', 'R402']);
 
 // ฟังก์ชันตรวจสอบว่าค่าวันที่เป็นวันที่ที่ถูกต้องตามปฏิทินหรือไม่
@@ -55,11 +51,6 @@ const BaseBookingSchema = z
 
 // Schema สำหรับการสร้างการจอง
 export const createBookingSchema = BaseBookingSchema.refine(
-<<<<<<< HEAD
-=======
-  // refine คือการตรวจสอบเงื่อนไขเพิ่มเติมหลังจากที่ตรวจสอบ schema หลักแล้ว
-  // ตรวจสอบว่าเวลาสิ้นสุดการจอง (startHour + hours) ไม่เกิน 20 นาฬิกา
->>>>>>> ea2583c32632727c56cbe29e7656ee416b85c7e1
   (data) => data.startHour + data.hours <= 20,
   {
     message: 'เวลาสิ้นสุดการจอง (startHour + hours) ต้องไม่เกิน 20 นาฬิกา',
@@ -111,10 +102,6 @@ export const searchBookingsSchema = z.object({
     .min(1, 'ต้องระบุคำค้น q ใน Query String'),
 });
 
-<<<<<<< HEAD
-=======
-// export dto types สำหรับการใช้งานใน controller
->>>>>>> ea2583c32632727c56cbe29e7656ee416b85c7e1
 export type CreateBookingDto = z.infer<typeof createBookingSchema>;
 export type UpdateBookingDto = z.infer<typeof updateBookingSchema>;
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;

@@ -18,7 +18,6 @@ export const CreateBookSchema = z.object({
     .min(0, 'ราคาต้องไม่ติดลบ')
     .max(10000),
   year: z.number().int().min(2500).max(2600),
-<<<<<<< HEAD
   isbn: z
     .string()
     .trim()
@@ -31,8 +30,6 @@ export const CreateBookSchema = z.object({
     .min(0, 'stock ต้องไม่ติดลบ')
     .max(2_147_483_647, 'stock เกินค่าสูงสุดของชนิด INT')
     .optional(),
-=======
->>>>>>> ea2583c32632727c56cbe29e7656ee416b85c7e1
 });
 export const UpdateBookSchema = CreateBookSchema.partial()
   .strict()
@@ -59,7 +56,6 @@ export const SearchBooksSchema = z.object({
     .trim()
     .min(1, 'ต้องระบุคำค้น q ใน Query String'),
 });
-<<<<<<< HEAD
 
 // Schema สำหรับตรวจสอบ id ของหนังสือที่ส่งมาทาง URL Path Parameter
 export const BookIdSchema = z.object({
@@ -77,8 +73,6 @@ export const BookIdSchema = z.object({
 });
 
 export type BookIdDto = z.infer<typeof BookIdSchema>;
-=======
->>>>>>> ea2583c32632727c56cbe29e7656ee416b85c7e1
 export type CreateBookDto = z.infer<typeof CreateBookSchema>;
 export type UpdateBookDto = z.infer<typeof UpdateBookSchema>;
 export type QueryBooksDto = z.infer<typeof QueryBooksSchema>;

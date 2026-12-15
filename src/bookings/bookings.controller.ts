@@ -55,10 +55,6 @@ export class BookingsController {
 
   // GET /bookings/1
   @Get(':id')
-<<<<<<< HEAD
-=======
-  // ใช้ ParseIntPipe เพื่อแปลงค่า id จาก string เป็น number และตรวจสอบความถูกต้องของค่า
->>>>>>> ea2583c32632727c56cbe29e7656ee416b85c7e1
   findOne(@Param('id', ParseIntPipe) id: number): Booking {
     return this.bookingsService.findOne(id);
   }
@@ -75,10 +71,6 @@ export class BookingsController {
   // PATCH /bookings/1
   @Patch(':id')
   update(
-<<<<<<< HEAD
-=======
-    // ใช้ ParseIntPipe เพื่อแปลงค่า id จาก string เป็น number และตรวจสอบความถูกต้องของค่า
->>>>>>> ea2583c32632727c56cbe29e7656ee416b85c7e1
     @Param('id', ParseIntPipe) id: number,
     @Body({ schema: updateBookingSchema })
     dto: UpdateBookingDto,
