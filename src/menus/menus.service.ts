@@ -9,8 +9,10 @@ import {
   type Menu,
   type MenuCategory,
 } from './menus.data.js';
-import type { CreateMenuDto } from './dto/create-menu.dto.js';
-import type { UpdateMenuDto } from './dto/update-menu.dto.js';
+import type {
+  CreateMenuDto,
+  UpdateMenuDto,
+} from './schemas/menu.schema.js';
 
 @Injectable()
 export class MenusService {
@@ -33,9 +35,9 @@ export class MenusService {
   }
 
   // เช็คความถูกต้องของ maxPrice(ราคาสูงสุดที่จะค้นหา) ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป
-  private validateMaxPrice(maxPrice?: string): number | undefined {
+  private validateMaxPrice(maxPrice?: number): number | undefined {
     if (maxPrice === undefined) return undefined;
-    if (!/^-?\d+$/.test(maxPrice.trim())) {
+    if (!/^-?\d+$/.test(maxPrice.toString())) {
       throw new BadRequestException('maxPrice ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');
     }
     const parsed = Number(maxPrice);
@@ -102,7 +104,7 @@ export class MenusService {
   // ดึงข้อมูลเมนูทั้งหมดตามเงื่อนไขที่กำหนด
   findAll(
     shopParam: string | undefined,
-    maxPriceParam: string | undefined,
+    maxPriceParam: number | undefined,
     page: number,
     limit: number,
   ) {

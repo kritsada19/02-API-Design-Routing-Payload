@@ -1,174 +1,210 @@
-import {
+﻿import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  EQUIPMENT_STATUSES,
-  EQUIPMENT_TYPES,
-  equipments,
-  type Equipment,
-  type EquipmentStatus,
-  type EquipmentType,
-} from './equipments.data.js';
-import type { CreateEquipmentDto } from './dto/create-equipment.dto.js';
-import type { UpdateEquipmentDto } from './dto/update-equipment.dto.js';
+import { Prisma, type Equipment } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type {
+  CreateEquipmentDto,
+  QueryEquipmentsDto,
+  UpdateEquipmentDto,
+} from './schemas/equipment.schema.js';
 
 @Injectable()
 export class EquipmentsService {
-  private items: Equipment[] = [...equipments];
-  private nextId =
-    this.items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+  constructor(private readonly prisma: PrismaService) {}
 
-  private validateType(type?: string): EquipmentType | undefined {
-    if (type === undefined) return undefined;
-    if (!EQUIPMENT_TYPES.includes(type as EquipmentType)) {
-      throw new BadRequestException(
-        `type ต้องเป็นหนึ่งใน: ${EQUIPMENT_TYPES.join(', ')}`,
-      );
-    }
-    return type as EquipmentType;
-  }
+  // ดึงรายการอุปกรณ์ทั้งหมด โดยสามารถกรองตาม category และแบ่งหน้าได้
+  async findAll({ category, page, limit }: QueryEquipmentsDto) {
+    const where = category ? { category } : {};
 
-  private validateStatus(status?: string): EquipmentStatus | undefined {
-    if (status === undefined) return undefined;
-    if (!EQUIPMENT_STATUSES.includes(status as EquipmentStatus)) {
-      throw new BadRequestException(
-        `status ต้องเป็นหนึ่งใน: ${EQUIPMENT_STATUSES.join(', ')}`,
-      );
-    }
-    return status as EquipmentStatus;
-  }
+    // ดึงจำนวนทั้งหมดและข้อมูลอุปกรณ์พร้อมกัน
+    const [total, data] = await Promise.all([
+      this.prisma.equipment.count({ where }),
 
-  private validatePayload(
-    payload: Partial<CreateEquipmentDto>,
-    isCreate: boolean,
-  ): void {
-    if (isCreate || payload.name !== undefined) {
-      if (
-        typeof payload.name !== 'string' ||
-        payload.name.length < 1 ||
-        payload.name.length > 120
-      ) {
-        throw new BadRequestException(
-          'name ต้องเป็นข้อความความยาว 1 ถึง 120 อักขระ',
-        );
-      }
-    }
+      this.prisma.equipment.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { id: 'asc' },
+      }),
+    ]);
 
-    if (isCreate || payload.type !== undefined) {
-      this.validateType(payload.type);
-    }
-
-    if (isCreate || payload.status !== undefined) {
-      this.validateStatus(payload.status);
-    }
-
-    if (isCreate || payload.pricePerDay !== undefined) {
-      if (
-        typeof payload.pricePerDay !== 'number' ||
-        !Number.isInteger(payload.pricePerDay) ||
-        payload.pricePerDay < 0 ||
-        payload.pricePerDay > 5000
-      ) {
-        throw new BadRequestException(
-          'pricePerDay ต้องเป็นจำนวนเต็มตั้งแต่ 0 ถึง 5000',
-        );
-      }
-    }
-
-    if (isCreate || payload.year !== undefined) {
-      if (
-        typeof payload.year !== 'number' ||
-        !Number.isInteger(payload.year) ||
-        payload.year < 2550 ||
-        payload.year > 2569
-      ) {
-        throw new BadRequestException('year ต้องเป็นจำนวนเต็มตั้งแต่ 2550 ถึง 2569');
-      }
-    }
-  }
-
-  findAll(
-    typeParam: string | undefined,
-    statusParam: string | undefined,
-    page: number,
-    limit: number,
-  ) {
-    const type = this.validateType(typeParam);
-    const status = this.validateStatus(statusParam);
-
-    const filtered = this.items.filter((item) => {
-      if (type && item.type !== type) return false;
-      if (status && item.status !== status) return false;
-      return true;
-    });
-
-    const total = filtered.length;
-    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
-    const start = (page - 1) * limit;
+    const totalPages = Math.ceil(total / limit);
 
     return {
-      data: filtered.slice(start, start + limit),
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages,
+      data: data.map((equipment) => this.toResponse(equipment)),
+      meta: { page, limit, total, totalPages },
+    };
+  }
+
+  // ค้นหาอุปกรณ์ตามคำค้น (keyword) โดยใช้ query parameter "q"
+  async search(keyword: string) {
+    const needle = keyword.toLowerCase();
+
+    // ใช้ Prisma raw query เพื่อค้นหาอุปกรณ์ที่ตรงกับคำค้นใน name, assetCode หรือ category
+    const rows = await this.prisma.$queryRaw<Equipment[]>`
+      SELECT id, name, assetCode, category, pricePerDay, stock
+      FROM equipments
+      WHERE LOCATE(
+        CAST(${needle} AS BINARY),
+        CAST(LOWER(CONCAT(name, ' ', assetCode, ' ', category)) AS BINARY)
+      ) > 0
+      ORDER BY id ASC
+    `;
+
+    return rows.map((equipment) => this.toResponse(equipment));
+  }
+
+  // ดึงข้อมูลอุปกรณ์ตาม ID
+  async findOne(id: number) {
+    const equipment = await this.prisma.equipment.findUnique({
+      where: { id },
+    });
+
+    if (!equipment) {
+      throw new NotFoundException(`ไม่พบอุปกรณ์รหัส ${id}`);
+    }
+
+    return this.toResponse(equipment);
+  }
+
+  // สร้างอุปกรณ์ใหม่
+  async create(data: CreateEquipmentDto) {
+    try {
+      const equipment = await this.prisma.equipment.create({ data });
+      return this.toResponse(equipment);
+    } catch (error) {
+      throw this.toHttpError(error);
+    }
+  }
+
+  // แก้ไขข้อมูลอุปกรณ์ตาม ID
+  async update(id: number, data: UpdateEquipmentDto) {
+    try {
+      const equipment = await this.prisma.equipment.update({
+        where: { id },
+        data,
+      });
+
+      return this.toResponse(equipment);
+    } catch (error) {
+      throw this.toHttpError(error, id);
+    }
+  }
+
+  // ลบอุปกรณ์ตาม ID
+  async remove(id: number): Promise<void> {
+    try {
+      await this.prisma.equipment.delete({
+        where: { id },
+      });
+    } catch (error) {
+      throw this.toHttpError(error, id);
+    }
+  }
+
+  // ลดจำนวน stock ของอุปกรณ์ตาม ID (ยืมอุปกรณ์)
+  async borrow(id: number) {
+    // ตรวจสอบว่าอุปกรณ์มีอยู่หรือไม่
+    const equipment = await this.prisma.equipment.findUnique({
+      where: { id },
+    });
+
+    if (!equipment) {
+      throw new NotFoundException(`ไม่พบอุปกรณ์รหัส ${id}`);
+    }
+
+    // ใช้ updateMany เพื่อลด stock ลง 1 เฉพาะกรณีที่ stock > 0
+    const result = await this.prisma.equipment.updateMany({
+      where: {
+        id,
+        stock: {
+          gt: 0,
+        },
       },
+      data: {
+        stock: {
+          decrement: 1,
+        },
+      },
+    });
+
+    if (result.count === 0) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'ไม่สามารถยืมอุปกรณ์ได้ เนื่องจาก stock เป็นศูนย์',
+        errors: [
+          {
+            field: 'stock',
+            message: 'stock ต้องมากกว่า 0',
+          },
+        ],
+      });
+    }
+
+    // ดึงข้อมูลอุปกรณ์ที่อัปเดตแล้วเพื่อส่งกลับ
+    const updatedEquipment = await this.prisma.equipment.findUniqueOrThrow({
+      where: { id },
+    });
+
+    return this.toResponse(updatedEquipment);
+  }
+
+  // แปลงข้อมูลอุปกรณ์จาก Prisma model เป็น response object
+  private toResponse(equipment: Equipment) {
+    return {
+      ...equipment,
+      pricePerDay: equipment.pricePerDay.toNumber(),
     };
   }
 
-  search(q: string | undefined) {
-    const keyword = (q ?? '').trim().toLowerCase();
-    if (!keyword) {
-      return this.items;
+  // แปลงข้อผิดพลาดจาก Prisma เป็น HTTP error ที่เหมาะสม
+  private toHttpError(error: unknown, id?: number): unknown {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
+      return error;
     }
-    return this.items.filter((item) =>
-      item.name.toLowerCase().includes(keyword),
-    );
-  }
 
-  findOne(id: number): Equipment {
-    const item = this.items.find((entry) => entry.id === id);
-    if (!item) {
-      throw new NotFoundException(`ไม่พบอุปกรณ์รหัส ${id}`);
+    if (error.code === 'P2025' && id !== undefined) {
+      return new NotFoundException(`ไม่พบอุปกรณ์รหัส ${id}`);
     }
-    return item;
-  }
 
-  create(dto: CreateEquipmentDto): Equipment {
-    this.validatePayload(dto, true);
-    const created: Equipment = {
-      id: this.nextId++,
-      name: dto.name,
-      type: dto.type,
-      status: dto.status,
-      pricePerDay: dto.pricePerDay,
-      year: dto.year,
-    };
-    this.items.push(created);
-    return created;
-  }
-
-  update(id: number, dto: UpdateEquipmentDto): Equipment {
-    this.validatePayload(dto, false);
-    const item = this.findOne(id);
-
-    if (dto.name !== undefined) item.name = dto.name;
-    if (dto.type !== undefined) item.type = dto.type;
-    if (dto.status !== undefined) item.status = dto.status;
-    if (dto.pricePerDay !== undefined) item.pricePerDay = dto.pricePerDay;
-    if (dto.year !== undefined) item.year = dto.year;
-
-    return item;
-  }
-
-  remove(id: number): void {
-    const index = this.items.findIndex((entry) => entry.id === id);
-    if (index === -1) {
-      throw new NotFoundException(`ไม่พบอุปกรณ์รหัส ${id}`);
+    if (error.code === 'P2002') {
+      return new ConflictException({
+        statusCode: 409,
+        message: 'ข้อมูลซ้ำกับรายการที่มีอยู่แล้ว',
+        errors: [
+          {
+            field: 'assetCode',
+            message: 'รหัสทรัพย์สินนี้ถูกใช้ไปแล้ว',
+          },
+        ],
+      });
     }
-    this.items.splice(index, 1);
+
+    if (error.code === 'P2000') {
+      const details = error.meta?.driverAdapterError as
+        | {
+            cause?: { column?: string };
+          }
+        | undefined;
+
+      const column = details?.cause?.column ?? error.meta?.column_name;
+
+      return new BadRequestException({
+        statusCode: 400,
+        message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง',
+        errors: [
+          {
+            field: typeof column === 'string' ? column : 'body',
+            message: 'ข้อความยาวเกินขนาดที่ฐานข้อมูลรับได้',
+          },
+        ],
+      });
+    }
+
+    return error;
   }
 }

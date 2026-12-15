@@ -9,8 +9,10 @@ import {
   type Booking,
   type BookingRoom,
 } from './bookings.data.js';
-import type { CreateBookingDto } from './dto/create-booking.dto.js';
-import type { UpdateBookingDto } from './dto/update-booking.dto.js';
+import type {
+  CreateBookingDto,
+  UpdateBookingDto,
+} from './schemas/booking.schema.js';
 
 @Injectable()
 export class BookingsService {

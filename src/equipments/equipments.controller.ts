@@ -1,84 +1,111 @@
-import {
-  BadRequestException,
+﻿import {
   Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
-import type { CreateEquipmentDto } from './dto/create-equipment.dto.js';
-import type { UpdateEquipmentDto } from './dto/update-equipment.dto.js';
+import { z } from 'zod';
 import { EquipmentsService } from './equipments.service.js';
+import type {
+  CreateEquipmentDto,
+  ListEquipmentsQuery,
+  SearchEquipmentsQuery,
+  UpdateEquipmentDto,
+} from './schemas/equipment.schema.js';
+import {
+  createEquipmentSchema,
+  listEquipmentsQuerySchema,
+  searchEquipmentsSchema,
+  updateEquipmentSchema,
+} from './schemas/equipment.schema.js';
 
-const MAX_LIMIT = 50;
+const equipmentIdSchema = z.coerce.number().int().positive();
 
 @Controller({ path: 'equipments', version: '1' })
 export class EquipmentsController {
   constructor(private readonly equipmentsService: EquipmentsService) {}
 
+  // ดึงรายการอุปกรณ์ทั้งหมด โดยสามารถกรองตาม category และแบ่งหน้าได้
+  // GET /equipments?category=...&page=...&limit=...
   @Get()
   findAll(
-    @Query('type') type?: string,
-    @Query('status') status?: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '10',
+    @Query({ schema: listEquipmentsQuerySchema })
+    query: ListEquipmentsQuery,
   ) {
-    const pageNumber = Number(page);
-    const limitNumber = Number(limit);
-
-    if (!Number.isInteger(pageNumber) || pageNumber < 1) {
-      throw new BadRequestException('page ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
-    }
-
-    if (
-      !Number.isInteger(limitNumber) ||
-      limitNumber < 1 ||
-      limitNumber > MAX_LIMIT
-    ) {
-      throw new BadRequestException(
-        `limit ต้องเป็นจำนวนเต็มระหว่าง 1 ถึง ${MAX_LIMIT}`,
-      );
-    }
-
     return this.equipmentsService.findAll(
-      type,
-      status,
-      pageNumber,
-      limitNumber,
+      {
+        category: query.category,
+        page: query.page,
+        limit: query.limit,
+      },
     );
   }
 
+  // ค้นหาอุปกรณ์ตามคำค้น (keyword) โดยใช้ query parameter "q"
+  // GET /equipments/search?q=...
   @Get('search')
-  search(@Query('q') q?: string) {
-    return this.equipmentsService.search(q);
+  search(
+    @Query({ schema: searchEquipmentsSchema })
+    query: SearchEquipmentsQuery,
+  ) {
+    return { data: this.equipmentsService.search(query.q) };
   }
 
+  // ดึงข้อมูลอุปกรณ์ตาม ID
+  // GET /equipments/:id
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
+  findOne(
+    @Param('id', { schema: equipmentIdSchema })
+    id: number,
+  ) {
     return this.equipmentsService.findOne(id);
   }
 
+  // สร้างอุปกรณ์ใหม่
+  // POST /equipments
   @Post()
-  create(@Body() dto: CreateEquipmentDto) {
+  create(
+    @Body({ schema: createEquipmentSchema })
+    dto: CreateEquipmentDto,
+  ) {
     return this.equipmentsService.create(dto);
   }
 
+  // ยืมอุปกรณ์ตาม ID
+  // POST /equipments/:id/borrow
+  @Post(':id/borrow')
+  borrow(
+    @Param('id', { schema: equipmentIdSchema })
+    id: number,
+  ) {
+    return this.equipmentsService.borrow(id);
+  }
+
+  // แก้ไขข้อมูลอุปกรณ์ตาม ID
+  // PATCH /equipments/:id
   @Patch(':id')
   update(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateEquipmentDto,
+    @Param('id', { schema: equipmentIdSchema })
+    id: number,
+    @Body({ schema: updateEquipmentSchema })
+    dto: UpdateEquipmentDto,
   ) {
     return this.equipmentsService.update(id, dto);
   }
 
+  // ลบอุปกรณ์ตาม ID
+  // DELETE /equipments/:id
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id', ParseIntPipe) id: number): void {
-    this.equipmentsService.remove(id);
+  async remove(
+    @Param('id', { schema: equipmentIdSchema })
+    id: number,
+  ): Promise<void> {
+    await this.equipmentsService.remove(id);
   }
 }

@@ -1,22 +1,28 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { BooksService } from './books.service.js';
-import type { Book } from './books.data.js';
-import { CreateBookDto } from './dto/create-book.dto.js';
-import { UpdateBookDto } from './dto/update-book.dto.js';
-
-const MAX_LIMIT = 50;
+import {
+  BookIdSchema,
+  CreateBookSchema,
+  QueryBooksSchema,
+  SearchBooksSchema,
+  UpdateBookSchema,
+  type BookIdDto,
+  type CreateBookDto,
+  type QueryBooksDto,
+  type SearchBooksDto,
+  type UpdateBookDto,
+} from './schemas/book.schema.js';
 
 @Controller({ path: 'books', version: '1' })
 export class BooksController {
@@ -24,59 +30,40 @@ export class BooksController {
 
   @Get()
   findAll(
-    @Query('category') category?: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '10',
+    @Query(new ZodValidationPipe(QueryBooksSchema)) query: QueryBooksDto,
   ) {
-    const pageNumber = Number(page);
-    const limitNumber = Number(limit);
-
-    if (!Number.isInteger(pageNumber) || pageNumber < 1) {
-      throw new BadRequestException('page ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
-    }
-
-    if (
-      !Number.isInteger(limitNumber) ||
-      limitNumber < 1 ||
-      limitNumber > MAX_LIMIT
-    ) {
-      throw new BadRequestException(
-        `limit ต้องเป็นจำนวนเต็มระหว่าง 1 ถึง ${MAX_LIMIT}`,
-      );
-    }
-
-    return this.booksService.findAll(category, pageNumber, limitNumber);
+    return this.booksService.findAll(query);
   }
 
   @Get('search')
-  search(@Query('q') q?: string) {
-    if (!q || q.trim() === '') {
-      throw new BadRequestException('ต้องระบุคำค้น q ใน Query String');
-    }
-    return { data: this.booksService.search(q) };
+  async search(
+    @Query(new ZodValidationPipe(SearchBooksSchema)) { q }: SearchBooksDto,
+  ) {
+    return { data: await this.booksService.search(q) };
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number): Book {
+  findOne(@Param(new ZodValidationPipe(BookIdSchema)) { id }: BookIdDto) {
     return this.booksService.findOne(id);
   }
-
   @Post()
-  create(@Body() dto: CreateBookDto) {
+  create(@Body(new ZodValidationPipe(CreateBookSchema)) dto: CreateBookDto) {
     return this.booksService.create(dto);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateBookDto) {
+  update(
+    @Param(new ZodValidationPipe(BookIdSchema)) { id }: BookIdDto,
+    @Body(new ZodValidationPipe(UpdateBookSchema)) dto: UpdateBookDto,
+  ) {
     return this.booksService.update(id, dto);
   }
 
   @Delete(':id')
-  // เมื่อทำงานสำเร็จโดยไม่เกิด error ให้ส่ง HTTP status
   @HttpCode(204)
-  // @Param ดึงค่า :id จาก URL
-  // ParseIntPipe แปลงค่า :id เป็น number และตรวจสอบว่าค่าเป็น number หรือไม่
-  remove(@Param('id', ParseIntPipe) id: number): void {
-    this.booksService.remove(id);
+  async remove(
+    @Param(new ZodValidationPipe(BookIdSchema)) { id }: BookIdDto,
+  ): Promise<void> {
+    await this.booksService.remove(id);
   }
 }
