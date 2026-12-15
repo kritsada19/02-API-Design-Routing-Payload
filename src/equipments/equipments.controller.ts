@@ -9,13 +9,8 @@
   Post,
   Query,
 } from '@nestjs/common';
-<<<<<<< HEAD
 import { z } from 'zod';
 import { EquipmentsService } from './equipments.service.js';
-=======
-import { EquipmentsService } from './equipments.service.js';
-import type { Equipment } from './equipments.data.js';
->>>>>>> ea2583c32632727c56cbe29e7656ee416b85c7e1
 import type {
   CreateEquipmentDto,
   ListEquipmentsQuery,
